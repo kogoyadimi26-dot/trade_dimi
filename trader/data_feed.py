@@ -2,8 +2,8 @@
 Market data access.
 
 - get_historical_bars(): daily OHLCV history, used by the backtester and by
-  the strategy for momentum/trend calculations. Uses yfinance since it's free
-  and fine for research use.
+  the strategy for momentum/trend calculations. Uses Alpaca's free IEX feed
+  (split/dividend adjusted, completed daily bars only).
 - get_latest_quote(): live/paper quote from Alpaca's own data API. NOT
   currently called anywhere -- submit_buy() in executor.py places a
   notional-dollar market order without checking a live quote first, so this
@@ -14,11 +14,14 @@ Market data access.
   likely want.
 """
 from __future__ import annotations
-import pandas as pd
-import yfinance as yf
+from datetime import datetime, timedelta, timezone
 
+import pandas as pd
+
+from alpaca.data.enums import Adjustment, DataFeed
 from alpaca.data.historical import StockHistoricalDataClient
-from alpaca.data.requests import StockLatestQuoteRequest
+from alpaca.data.requests import StockBarsRequest, StockLatestQuoteRequest
+from alpaca.data.timeframe import TimeFrame
 from .config import ALPACA_API_KEY, ALPACA_SECRET_KEY
 from .logging_setup import get_logger
 
@@ -34,23 +37,37 @@ def _client() -> StockHistoricalDataClient:
     return _data_client
 
 
-def get_historical_bars(symbol: str, period: str = "1y", interval: str = "1d") -> pd.DataFrame:
-    """Daily OHLCV history for backtesting/signal calculations. Returns empty
-    DataFrame (never raises) if the fetch fails, so a bad symbol doesn't crash
-    a whole cycle -- callers should treat empty as 'skip this symbol'."""
+_PERIOD_DAYS = {"1y": 365, "2y": 730, "3y": 1095}
+
+
+def get_historical_bars(symbol: str, period: str = "2y") -> pd.DataFrame:
+    """Daily OHLCV history (columns Open/High/Low/Close/Volume, indexed by NY
+    date) for backtesting/signal calculations. Returns an empty DataFrame
+    (never raises) if the fetch fails, so a bad symbol doesn't crash a whole
+    cycle -- callers should treat empty as 'skip this symbol'."""
     try:
-        df = yf.Ticker(symbol).history(period=period, interval=interval)
-        # Yahoo sometimes includes a stub row for the still-in-progress
-        # trading day (volume present, OHLC not yet populated) -- drop any
-        # row with no Close so a live/incomplete bar can't poison rolling
-        # averages, RSI, or a backtest's final-day valuation.
-        if not df.empty:
-            df = df.dropna(subset=["Close"])
+        end = datetime.now(timezone.utc)
+        req = StockBarsRequest(
+            symbol_or_symbols=symbol,
+            timeframe=TimeFrame.Day,
+            start=end - timedelta(days=_PERIOD_DAYS.get(period, 730)),
+            end=end,
+            feed=DataFeed.IEX,
+            adjustment=Adjustment.ALL,  # split/dividend adjusted (NVDA split!)
+        )
+        df = _client().get_stock_bars(req).df
         if df.empty:
-            log.warning("No historical data returned for %s", symbol)
-        return df
+            log.warning("No bars for %s", symbol)
+            return pd.DataFrame()
+        df = df.xs(symbol, level="symbol")
+        df.index = df.index.tz_convert("America/New_York").normalize()
+        df = df.rename(columns=str.title)[["Open", "High", "Low", "Close", "Volume"]]
+        # Drop today's still-forming bar so signals don't change during the day
+        today_ny = pd.Timestamp.now(tz="America/New_York").normalize()
+        df = df[df.index < today_ny]
+        return df.dropna(subset=["Close"])
     except Exception as exc:  # network hiccups happen; never let one symbol kill the run
-        log.error("Failed to fetch history for %s: %s", symbol, exc)
+        log.error("Failed to fetch bars for %s: %s", symbol, exc)
         return pd.DataFrame()
 
 
