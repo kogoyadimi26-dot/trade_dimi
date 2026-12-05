@@ -1,0 +1,20 @@
+# REAL-MONEY app. Separate from the paper app (fly.toml). Do not deploy until
+# deploy/LIVE.md is complete. Same image/Dockerfile; different app, volume and secrets.
+app = 'trade-dimi-live'
+primary_region = 'iad'
+
+[build]
+  dockerfile = 'Dockerfile'
+
+[processes]
+  bot = 'python -m trader.scheduler'
+
+[[mounts]]
+  source = 'trader_live_data'
+  destination = '/app/data'
+  processes = ['bot']
+
+[[vm]]
+  processes = ['bot']
+  size = 'shared-cpu-1x'
+  memory = '512mb'

@@ -7,7 +7,7 @@ before ever handing it to the scheduler.
 """
 import argparse
 
-from .config import WATCHLIST, WATCH_ONLY
+from .config import LIVE_TRADING, WATCHLIST, WATCH_ONLY
 from .strategy import score_watchlist
 from .executor import execute_signals, get_portfolio_state, market_is_open
 from .logging_setup import get_logger
@@ -15,7 +15,8 @@ from .logging_setup import get_logger
 log = get_logger(__name__)
 
 def run_cycle(dry_run: bool = False):
-    log.info("=== Starting cycle%s ===", " (DRY RUN)" if dry_run else "")
+    log.info("=== Starting cycle%s [%s account] ===", " (DRY RUN)" if dry_run else "",
+             "LIVE REAL-MONEY" if LIVE_TRADING else "paper")
     try:
         portfolio = get_portfolio_state()
         log.info("Portfolio: equity=$%.2f cash=$%.2f positions=%d",

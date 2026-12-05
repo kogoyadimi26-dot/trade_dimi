@@ -32,15 +32,20 @@ def _is_missing(value: str) -> bool:
 if _is_missing(ALPACA_API_KEY) or _is_missing(ALPACA_SECRET_KEY):
     raise RuntimeError(
         "ALPACA_API_KEY / ALPACA_SECRET_KEY are missing or still placeholders. "
-        f"Put your Alpaca PAPER keys in {BASE_DIR / '.env'} (see .env.example)."
+        f"Put your Alpaca keys (paper unless going live) in {BASE_DIR / '.env'} (see .env.example)."
     )
 
-if not ALPACA_PAPER:
-    # Extra friction on purpose: going live should never be an accident.
+# Going live is a deliberate, two-part opt-in so it can never happen by accident:
+#   ALPACA_PAPER=false  AND  CONFIRM_LIVE_TRADING=<the exact phrase below>.
+# Read deploy/LIVE.md and finish its checklist before setting either.
+LIVE_CONFIRMATION = "I_UNDERSTAND_THIS_USES_REAL_MONEY"
+LIVE_TRADING = not ALPACA_PAPER
+
+if LIVE_TRADING and os.getenv("CONFIRM_LIVE_TRADING", "") != LIVE_CONFIRMATION:
     raise RuntimeError(
-        "ALPACA_PAPER is set to false. This scaffold refuses to run against a "
-        "live account automatically -- remove this guard yourself only after "
-        "you've deliberately reviewed the strategy's paper-trading track record."
+        "ALPACA_PAPER=false would trade a REAL-MONEY account. Refusing to start "
+        "without CONFIRM_LIVE_TRADING=" + LIVE_CONFIRMATION + ". "
+        "Finish the checklist in deploy/LIVE.md first, or set ALPACA_PAPER=true."
     )
 
 

@@ -1,8 +1,8 @@
 """
 Talks to Alpaca's Trading API. Everything here operates against whichever
-account the ALPACA_API_KEY/SECRET belong to -- config.py already refuses to
-run unless ALPACA_PAPER=true, so this is paper-only by construction until you
-deliberately remove that guard.
+account the ALPACA_API_KEY/SECRET belong to. config.py only allows a live
+(real-money) account when both ALPACA_PAPER=false and CONFIRM_LIVE_TRADING
+are set; otherwise it is paper-only.
 """
 from __future__ import annotations
 from alpaca.trading.client import TradingClient

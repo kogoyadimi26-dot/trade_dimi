@@ -9,7 +9,7 @@ engine is C#/.NET under a Python layer — unnecessary complexity for a personal
 system. alpaca-py gives you one client library that works identically for paper and live
 trading (you just switch which API keys you use).
 
-## Current status: PAPER TRADING ONLY
+## Current status: PAPER TRADING (live mode exists but is locked)
 
 This is wired to Alpaca's **paper trading** endpoint. No real orders will be placed until you
 deliberately swap in live API keys — and you should not do that until you've watched this run
@@ -59,3 +59,6 @@ scheduler.py      -> runs main.py on a repeating schedule during market hours
 
 This is engineering scaffolding, not financial advice, and not a guarantee this strategy
 makes money. Treat the paper-trading phase as the real test.
+
+Live (real-money) trading is blocked unless both `ALPACA_PAPER=false` and a confirmation
+variable are set. See `deploy/LIVE.md` for the required checklist before enabling it.
