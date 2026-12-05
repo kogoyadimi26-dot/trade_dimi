@@ -48,24 +48,29 @@ def _rsi(series: pd.Series, period: int = 14) -> pd.Series:
     return rsi
 
 
-def score_from_close(close: pd.Series) -> tuple[str, float, str]:
-    """Core scoring logic, operating on a Close price series ending at the
-    day being evaluated. Shared by score_symbol() (live) and backtester.py
-    (historical replay) so the two never drift out of sync."""
-    if len(close) < 210:
-        return "HOLD", 0.0, "insufficient data for 200d trend filter"
+def compute_indicators(close: pd.Series) -> pd.DataFrame:
+    """SMA20/50/200 and RSI for every day of a Close series, computed once.
+    All are causal (day i only uses data up to day i), so reading row i is
+    identical to computing on close.iloc[:i+1]."""
+    return pd.DataFrame({
+        "price": close,
+        "sma20": close.rolling(20).mean(),
+        "sma50": close.rolling(50).mean(),
+        "sma200": close.rolling(200).mean(),
+        "rsi": _rsi(close).astype(float),
+    })
 
-    sma20 = close.rolling(20).mean()
-    sma50 = close.rolling(50).mean()
-    sma200 = close.rolling(200).mean()
-    price = close.iloc[-1]
-    rsi = _rsi(close).iloc[-1]
 
-    above_200 = price > sma200.iloc[-1]
+def score_from_indicators(
+    price: float, sma20: float, sma50: float, sma200: float, rsi: float
+) -> tuple[str, float, str]:
+    """The single source of truth for the scoring rules, applied to one day's
+    indicator values. Used by score_from_close() (live) and backtester.py."""
+    above_200 = price > sma200
 
-    if price > sma20.iloc[-1] > sma50.iloc[-1]:
+    if price > sma20 > sma50:
         trend_score = 0.6
-    elif price > sma50.iloc[-1]:
+    elif price > sma50:
         trend_score = 0.3
     elif above_200:
         # short-term dip below the 50-day, but the long-term (200-day) trend
@@ -92,6 +97,16 @@ def score_from_close(close: pd.Series) -> tuple[str, float, str]:
 
     reason = f"price vs SMA50/200, RSI={rsi:.0f}" if pd.notna(rsi) else "trend-only"
     return action, round(score, 2), reason
+
+
+def score_from_close(close: pd.Series) -> tuple[str, float, str]:
+    """Scores the last day of a Close price series (live use)."""
+    if len(close) < 210:
+        return "HOLD", 0.0, "insufficient data for 200d trend filter"
+    last = compute_indicators(close).iloc[-1]
+    return score_from_indicators(
+        last["price"], last["sma20"], last["sma50"], last["sma200"], last["rsi"]
+    )
 
 
 def score_symbol(symbol: str) -> Signal:
