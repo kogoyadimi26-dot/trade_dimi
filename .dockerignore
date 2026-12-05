@@ -1,0 +1,15 @@
+.git
+.env
+.vscode
+venv
+.venv
+myenv
+__pycache__
+*.pyc
+logs
+data
+tests
+deploy
+*.md
+pytest.ini
+requirements-dev.txt
