@@ -81,28 +81,44 @@ if TARGET_POSITION_PCT >= RISK.max_position_pct:
         f"max_position_pct ({RISK.max_position_pct:.0%})."
     )
 
-# Starter watchlist. Replace/expand with whatever universe you want the
-# strategy to consider. Sector is used only for the sector-cap risk check --
-# keep it accurate or the sector cap is meaningless.
+# Tradable watchlist. Sector is used only for the sector-cap risk check, which
+# matches on the label -- so every name in a sector MUST use the same label
+# (all banks are "Financials"), or the 30% cap is meaningless.
+# Every symbol here was verified tradable + fractionable on Alpaca (the bot
+# places dollar-amount orders) and has 2y of IEX daily bars.
 WATCHLIST = {
+    # Technology
     "NVDA": "Technology",
     "TSM": "Technology",
     "QQQ": "Technology",  # broad ETF, tagged by its dominant weighting
+    # Broad market
     "SPY": "Broad Market",
+    # Financials (one label so the sector cap counts COF + BAC together)
     "COF": "Financials",
+    "BAC": "Financials",
+    # Healthcare / Communication
     "UNH": "Healthcare",
     "NFLX": "Communication Services",
+    # Materials / mining -- 1y backtest: strategy beat buy & hold (Dec 2026)
+    "FCX": "Materials",
+    # Real estate (REITs) -- both beat buy & hold in the same backtest
+    "O": "Real Estate",
+    "PLD": "Real Estate",
 }
 
-# Watch-only universe: scored and logged every cycle for visibility into
-# other sectors, but NEVER passed to execute_signals() -- no orders are ever
-# placed for these. Purely informational, added Sept 16 2026 so Dimi can
-# track sectors beyond the 7 symbols actually being auto-traded.
+# Watch-only universe: scored and logged every cycle for visibility, but NEVER
+# passed to execute_signals() -- no orders are ever placed for these.
+# Labels use standard GICS sector names so a name can be promoted to WATCHLIST
+# later without breaking the sector cap.
+# NEM / KO / PEP lost to buy & hold in the Dec 2026 backtest, so they are tracked
+# here instead of traded. Re-run `python -m trader.backtester` before promoting.
+# PBCRY (BCA ADR) is deliberately absent: IEX returns no daily bars for it.
 WATCH_ONLY = {
-    "KO": "F&B",
-    "ADM": "Agriculture",
+    "NEM": "Materials",
+    "KO": "Consumer Staples",
+    "PEP": "Consumer Staples",
+    "ADM": "Consumer Staples",
     "XOM": "Energy",
-    "EQIX": "Data Centers",
-    "UNP": "Logistics",
-    "BAC": "Banks",
+    "EQIX": "Real Estate",
+    "UNP": "Industrials",
 }
