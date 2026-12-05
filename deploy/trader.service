@@ -1,0 +1,16 @@
+[Unit]
+Description=Systematic Trader (Alpaca PAPER)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=trader
+WorkingDirectory=/home/trader/systematic-trader
+ExecStart=/home/trader/systematic-trader/venv/bin/python -m trader.scheduler
+Restart=always
+RestartSec=30
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target
