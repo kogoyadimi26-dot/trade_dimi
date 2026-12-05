@@ -8,9 +8,16 @@ single-position weight (COF) and 21% (UNH) is what happened without them.
 """
 import os
 from dataclasses import dataclass
+from pathlib import Path
 from dotenv import load_dotenv
 
-load_dotenv()
+# Absolute paths anchored to the project root, so logs/data land in the same
+# place no matter where the program is launched from (e.g. systemd's cwd).
+BASE_DIR = Path(__file__).resolve().parent.parent
+LOG_DIR = BASE_DIR / "logs"
+DATA_DIR = BASE_DIR / "data"
+
+load_dotenv(BASE_DIR / ".env")
 
 ALPACA_API_KEY = os.getenv("ALPACA_API_KEY", "")
 ALPACA_SECRET_KEY = os.getenv("ALPACA_SECRET_KEY", "")
@@ -68,6 +75,3 @@ WATCH_ONLY = {
     "UNP": "Logistics",
     "BAC": "Banks",
 }
-
-LOG_DIR = "logs"
-DATA_DIR = "data"

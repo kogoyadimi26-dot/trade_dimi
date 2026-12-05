@@ -9,11 +9,14 @@ Note: US market hours are roughly 21:30-04:00 WIB (next day) during EDT, or
 22:30-05:00 WIB during EST -- Indonesia is far outside the US trading day, so
 this is genuinely meant to run unattended overnight your time.
 """
+import logging
+
 from apscheduler.schedulers.blocking import BlockingScheduler
 from .main import run_cycle
 from .logging_setup import get_logger
 
 log = get_logger(__name__)
+logging.getLogger("apscheduler").setLevel(logging.WARNING)
 
 
 def guarded_run():

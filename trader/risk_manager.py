@@ -14,12 +14,12 @@ from dataclasses import dataclass
 from datetime import datetime
 import pytz
 
-from .config import RISK, WATCHLIST
+from .config import DATA_DIR, RISK, WATCHLIST
 from .logging_setup import get_logger
 
 log = get_logger(__name__)
 
-_DAY_STATE_FILE = os.path.join("data", "day_state.json")
+_DAY_STATE_FILE = DATA_DIR / "day_state.json"
 _NY_TZ = pytz.timezone("America/New_York")
 
 
@@ -126,7 +126,7 @@ def _load_day_state() -> dict:
 
 def _save_day_state(state: dict) -> None:
     try:
-        os.makedirs(os.path.dirname(_DAY_STATE_FILE), exist_ok=True)
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
         with open(_DAY_STATE_FILE, "w") as f:
             json.dump(state, f)
     except OSError as exc:
