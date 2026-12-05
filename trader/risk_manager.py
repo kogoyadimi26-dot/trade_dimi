@@ -34,6 +34,8 @@ class PortfolioState:
     equity: float
     cash: float
     positions: list[Position]
+    # Alpaca's equity at the previous close; baseline for the daily loss halt.
+    last_equity: float = 0.0
 
     def position_value(self, symbol: str) -> float:
         for p in self.positions:
@@ -99,11 +101,10 @@ def check_buy(symbol: str, proposed_dollar_amount: float, portfolio: PortfolioSt
     return OrderDecision(symbol, True, "within risk limits", round(allowed_amount, 2))
 
 
-def _load_day_state(seed_equity: float | None = None) -> dict:
-    """Loads today's persisted per-day state (start-of-day equity, symbols
-    already bought today), resetting it if the NY trading date has rolled
-    over since the last read. Shared by get_or_set_day_start_equity(),
-    already_bought_today(), and mark_bought_today() so they always agree on
+def _load_day_state() -> dict:
+    """Loads today's persisted per-day state (symbols already bought today), resetting it if the NY trading date has rolled
+    over since the last read. Shared by already_bought_today() and
+    mark_bought_today() so they always agree on
     what "today" means and never step on each other's data."""
     today = datetime.now(_NY_TZ).strftime("%Y-%m-%d")
 
@@ -118,7 +119,7 @@ def _load_day_state(seed_equity: float | None = None) -> dict:
     if state.get("date") != today:
         # Not persisted here: reads must be side-effect free so --dry-run never
         # touches day_state.json. The reset is written on the next real save.
-        state = {"date": today, "start_equity": seed_equity, "symbols_bought_today": []}
+        state = {"date": today, "symbols_bought_today": []}
 
     return state
 
@@ -130,21 +131,6 @@ def _save_day_state(state: dict) -> None:
             json.dump(state, f)
     except OSError as exc:
         log.error("Could not persist day state: %s", exc)
-
-
-def get_or_set_day_start_equity(current_equity: float, persist: bool = True) -> float:
-    """Persists the first equity reading of each NY trading day and returns
-    it. Fixes a real bug from v1: the daily loss halt was comparing two
-    equity readings taken moments apart within the same cycle (which could
-    never meaningfully differ), instead of the actual start of the trading
-    day -- so the circuit breaker could never realistically trip. This
-    survives process restarts too, since it's read from disk, not memory."""
-    state = _load_day_state(seed_equity=current_equity)
-    if state.get("start_equity") is None:
-        state["start_equity"] = current_equity
-    if persist:
-        _save_day_state(state)
-    return state.get("start_equity", current_equity)
 
 
 def already_bought_today(symbol: str) -> bool:

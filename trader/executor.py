@@ -15,7 +15,6 @@ from .risk_manager import (
     Position,
     check_buy,
     check_daily_loss_halt,
-    get_or_set_day_start_equity,
     already_bought_today,
     mark_bought_today,
 )
@@ -49,6 +48,7 @@ def get_portfolio_state() -> PortfolioState:
         equity=float(account.equity),
         cash=float(account.cash),
         positions=[Position(p.symbol, float(p.market_value)) for p in positions],
+        last_equity=float(account.last_equity),
     )
 
 
@@ -82,10 +82,8 @@ def execute_signals(signals, dollars_per_buy: float, dry_run: bool = False):
     survives. Returns a list of (symbol, action_taken) for logging/review.
 
     Fixed vs. v1:
-    - The daily-loss-halt check now compares against a persisted
-      start-of-trading-day equity reading instead of two readings taken
-      moments apart in the same cycle (which could never meaningfully
-      differ -- the halt could never realistically trip before).
+    - The daily-loss-halt check compares against Alpaca's last_equity (the
+      previous close), so overnight gaps count toward the -5% limit.
     - The in-memory portfolio snapshot is updated after each order placed
       THIS cycle, so a second BUY (or a BUY right after a SELL) in the same
       run sees the effect of the earlier order instead of checking against a
@@ -100,8 +98,7 @@ def execute_signals(signals, dollars_per_buy: float, dry_run: bool = False):
     results = []
     tag = "[dry-run] would " if dry_run else ""
 
-    day_start_equity = get_or_set_day_start_equity(portfolio.equity, persist=not dry_run)
-    halted = check_daily_loss_halt(day_start_equity, portfolio.equity)
+    halted = check_daily_loss_halt(portfolio.last_equity, portfolio.equity)
 
     orders_this_cycle = 0
 
