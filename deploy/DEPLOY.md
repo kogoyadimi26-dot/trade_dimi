@@ -7,19 +7,25 @@ Run steps 2-3 as root (or with sudo), the rest as noted.
 
 ## Quick path (recommended)
 
-1. In the Vultr dashboard create the server (step 1 below) with your SSH key.
-2. `ssh root@SERVER_IP`, then run:
-   ```bash
-   curl -fsSL https://raw.githubusercontent.com/kogoyadimi26-dot/trade_dimi/main/deploy/bootstrap.sh | bash
-   ```
-   This creates the `trader` user, firewall, Python 3.14, the venv with the pinned
-   dependencies, and the systemd unit (enabled, not started).
-3. In a **new** terminal confirm `ssh trader@SERVER_IP` works, create `.env`, run the
-   dry run, then `sudo systemctl start trader` (steps 5-7 below).
-4. Lock down SSH as root: `bash /home/trader/systematic-trader/deploy/harden-ssh.sh`.
+The GitHub repo is **private**, so the server clones it with a read-only deploy key.
 
-The scripts are `deploy/bootstrap.sh` and `deploy/harden-ssh.sh`. The manual steps
-below do the same thing one command at a time.
+1. In the Vultr dashboard create the server (step 1 below) with your SSH key.
+2. From your laptop, copy the script over and run it:
+   ```bash
+   scp deploy/bootstrap.sh root@SERVER_IP:
+   ssh root@SERVER_IP bash bootstrap.sh
+   ```
+3. The first run stops after printing a **public key**. In GitHub open
+   `trade_dimi` -> Settings -> Deploy keys -> Add deploy key, paste it, leave
+   "Allow write access" **off**. Then run `ssh root@SERVER_IP bash bootstrap.sh` again.
+   It is safe to re-run. It then installs Python 3.14, the venv with the pinned
+   dependencies, and the systemd unit (enabled, not started).
+4. In a **new** terminal confirm `ssh trader@SERVER_IP` works, create `.env`, run the
+   dry run, then `sudo systemctl start trader` (steps 5-7 below).
+5. Lock down SSH as root: `bash /home/trader/systematic-trader/deploy/harden-ssh.sh`.
+
+The manual steps below do the same thing one command at a time. If you go manual,
+clone with `git@github.com:kogoyadimi26-dot/trade_dimi.git` after adding the deploy key.
 
 ## 1. Create the server (Vultr dashboard)
 
@@ -68,7 +74,8 @@ uv python install 3.14
 
 ```bash
 cd ~
-git clone https://github.com/kogoyadimi26-dot/trade_dimi.git systematic-trader
+# the repo is private: set up a deploy key first (see Quick path step 3)
+git clone git@github.com:kogoyadimi26-dot/trade_dimi.git systematic-trader
 cd systematic-trader
 uv venv --python 3.14 venv
 uv pip install --python venv/bin/python -r requirements.lock.txt
