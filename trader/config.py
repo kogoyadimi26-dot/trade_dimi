@@ -1,0 +1,73 @@
+"""
+Central configuration. Loads secrets from environment (.env) and defines the
+risk rules that govern every trade the system is allowed to make.
+
+Tune WATCHLIST and the RISK_* constants for your own situation, but think hard
+before loosening the risk limits -- they exist specifically because a 32%
+single-position weight (COF) and 21% (UNH) is what happened without them.
+"""
+import os
+from dataclasses import dataclass
+from dotenv import load_dotenv
+
+load_dotenv()
+
+ALPACA_API_KEY = os.getenv("ALPACA_API_KEY", "")
+ALPACA_SECRET_KEY = os.getenv("ALPACA_SECRET_KEY", "")
+ALPACA_PAPER = os.getenv("ALPACA_PAPER", "true").lower() == "true"
+
+if not ALPACA_PAPER:
+    # Extra friction on purpose: going live should never be an accident.
+    raise RuntimeError(
+        "ALPACA_PAPER is set to false. This scaffold refuses to run against a "
+        "live account automatically -- remove this guard yourself only after "
+        "you've deliberately reviewed the strategy's paper-trading track record."
+    )
+
+
+@dataclass(frozen=True)
+class RiskLimits:
+    # Max % of total portfolio equity any single position may reach.
+    max_position_pct: float = 0.12
+    # Max % of total portfolio equity any single sector may reach.
+    max_sector_pct: float = 0.30
+    # Minimum cash the system must always leave sitting uninvested.
+    min_cash_pct: float = 0.05
+    # Max number of new orders the system will place in a single run,
+    # regardless of how many opportunities the strategy finds.
+    max_orders_per_cycle: int = 3
+    # Hard daily loss circuit breaker: if realized+unrealized P&L drops below
+    # this fraction of starting equity in a day, the executor refuses new buys.
+    daily_loss_halt_pct: float = -0.05
+
+
+RISK = RiskLimits()
+
+# Starter watchlist. Replace/expand with whatever universe you want the
+# strategy to consider. Sector is used only for the sector-cap risk check --
+# keep it accurate or the sector cap is meaningless.
+WATCHLIST = {
+    "NVDA": "Technology",
+    "TSM": "Technology",
+    "QQQ": "Technology",  # broad ETF, tagged by its dominant weighting
+    "SPY": "Broad Market",
+    "COF": "Financials",
+    "UNH": "Healthcare",
+    "NFLX": "Communication Services",
+}
+
+# Watch-only universe: scored and logged every cycle for visibility into
+# other sectors, but NEVER passed to execute_signals() -- no orders are ever
+# placed for these. Purely informational, added Sept 16 2026 so Dimi can
+# track sectors beyond the 7 symbols actually being auto-traded.
+WATCH_ONLY = {
+    "KO": "F&B",
+    "ADM": "Agriculture",
+    "XOM": "Energy",
+    "EQIX": "Data Centers",
+    "UNP": "Logistics",
+    "BAC": "Banks",
+}
+
+LOG_DIR = "logs"
+DATA_DIR = "data"
