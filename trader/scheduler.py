@@ -13,6 +13,7 @@ import logging
 
 from apscheduler.schedulers.blocking import BlockingScheduler
 from .main import run_cycle
+from .dashboard import start_dashboard_if_configured
 from .logging_setup import get_logger
 
 log = get_logger(__name__)
@@ -25,6 +26,7 @@ def guarded_run():
 
 
 def main():
+    start_dashboard_if_configured()
     scheduler = BlockingScheduler(timezone="America/New_York")
     # Every 30 minutes during market hours; APScheduler's cron trigger still
     # fires outside market hours too, so guarded_run() does the actual check.

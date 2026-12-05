@@ -9,6 +9,16 @@ primary_region = 'iad'
 [processes]
   bot = 'python -m trader.scheduler'
 
+# Read-only dashboard (password protected; only starts if DASHBOARD_PASSWORD is set).
+# auto_stop is OFF and one machine always runs: this is a trading bot, not a web app.
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = 'off'
+  auto_start_machines = false
+  min_machines_running = 1
+  processes = ['bot']
+
 # Persists data/day_state.json ("already bought today") across restarts/deploys.
 [[mounts]]
   source = 'trader_data'

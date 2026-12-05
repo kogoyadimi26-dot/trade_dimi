@@ -11,6 +11,7 @@ from .config import LIVE_TRADING, WATCHLIST, WATCH_ONLY
 from .strategy import score_watchlist
 from .executor import execute_signals, get_portfolio_state, market_is_open
 from .logging_setup import get_logger
+from .status_store import record_cycle
 
 log = get_logger(__name__)
 
@@ -26,10 +27,12 @@ def run_cycle(dry_run: bool = False):
             "Could not reach Alpaca account (%s). Check ALPACA_API_KEY/SECRET "
             "in .env are set to valid PAPER keys.", exc
         )
+        record_cycle("error", dry_run=dry_run, note=f"Could not reach Alpaca account: {exc}")
         return []
 
     if not dry_run and not market_is_open():
         log.info("Market is closed (Alpaca clock) -- no orders this run. Use --dry-run to see signals.")
+        record_cycle("market_closed", dry_run=dry_run, note="Market closed (Alpaca clock); no orders placed.")
         return []
 
     signals = score_watchlist(list(WATCHLIST.keys()))
@@ -39,11 +42,14 @@ def run_cycle(dry_run: bool = False):
     for symbol, outcome in results:
         log.info("  %s -> %s", symbol, outcome)
 
+    watch_signals = []
     if WATCH_ONLY:
         log.info("--- Watch-only signals (tracking only, NOT auto-traded) ---")
         watch_signals = score_watchlist(list(WATCH_ONLY.keys()))
         for s in watch_signals:
             log.info("  [watch] %s -> %s (no order placed)", s.symbol, s.action)
+
+    record_cycle("ok", dry_run=dry_run, results=results, signals=signals, watch_signals=watch_signals)
 
     return results
 
