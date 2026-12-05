@@ -14,11 +14,6 @@ from .logging_setup import get_logger
 
 log = get_logger(__name__)
 
-# How much (in dollars) the strategy proposes per new BUY, before the risk
-# manager potentially trims it down to fit the position/sector caps.
-DOLLARS_PER_BUY = 50.0
-
-
 def run_cycle(dry_run: bool = False):
     log.info("=== Starting cycle%s ===", " (DRY RUN)" if dry_run else "")
     try:
@@ -37,7 +32,7 @@ def run_cycle(dry_run: bool = False):
         return []
 
     signals = score_watchlist(list(WATCHLIST.keys()))
-    results = execute_signals(signals, dollars_per_buy=DOLLARS_PER_BUY, dry_run=dry_run)
+    results = execute_signals(signals, dry_run=dry_run)
 
     log.info("=== Cycle complete ===")
     for symbol, outcome in results:

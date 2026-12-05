@@ -62,6 +62,20 @@ class RiskLimits:
 
 RISK = RiskLimits()
 
+# Live sizing: each symbol is a "sleeve" that is either fully in (at this
+# fraction of equity) or fully out, matching the backtest. Must stay below
+# RISK.max_position_pct; the risk manager still caps every order.
+TARGET_POSITION_PCT = 0.10
+# Don't bother topping up a position that is within this fraction of equity
+# of its target (avoids tiny orders as prices drift).
+REBALANCE_BAND_PCT = 0.01
+
+if TARGET_POSITION_PCT >= RISK.max_position_pct:
+    raise RuntimeError(
+        f"TARGET_POSITION_PCT ({TARGET_POSITION_PCT:.0%}) must be below "
+        f"max_position_pct ({RISK.max_position_pct:.0%})."
+    )
+
 # Starter watchlist. Replace/expand with whatever universe you want the
 # strategy to consider. Sector is used only for the sector-cap risk check --
 # keep it accurate or the sector cap is meaningless.

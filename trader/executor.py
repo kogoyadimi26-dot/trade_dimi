@@ -9,7 +9,14 @@ from alpaca.trading.client import TradingClient
 from alpaca.trading.requests import MarketOrderRequest
 from alpaca.trading.enums import OrderSide, TimeInForce
 
-from .config import ALPACA_API_KEY, ALPACA_SECRET_KEY, ALPACA_PAPER, RISK
+from .config import (
+    ALPACA_API_KEY,
+    ALPACA_SECRET_KEY,
+    ALPACA_PAPER,
+    REBALANCE_BAND_PCT,
+    RISK,
+    TARGET_POSITION_PCT,
+)
 from .risk_manager import (
     PortfolioState,
     Position,
@@ -77,7 +84,7 @@ def submit_sell_all(symbol: str):
         return None
 
 
-def execute_signals(signals, dollars_per_buy: float, dry_run: bool = False):
+def execute_signals(signals, dry_run: bool = False, target_position_pct: float = TARGET_POSITION_PCT):
     """Runs proposed signals through the risk manager, then places whatever
     survives. Returns a list of (symbol, action_taken) for logging/review.
 
@@ -89,6 +96,10 @@ def execute_signals(signals, dollars_per_buy: float, dry_run: bool = False):
       run sees the effect of the earlier order instead of checking against a
       stale snapshot -- otherwise two buys in the same sector could each
       look fine individually and jointly breach the sector cap.
+    - BUY sizing targets target_position_pct of equity per symbol: buy the
+      gap up to target (if it exceeds REBALANCE_BAND_PCT of equity); the risk
+      manager still trims it to the position/sector/cash caps. SELL closes
+      the whole position.
     - dry_run=True runs every check but never submits orders or writes
       day_state.json.
     - One symbol failing to execute (e.g. a transient Alpaca API error) no
@@ -131,7 +142,14 @@ def execute_signals(signals, dollars_per_buy: float, dry_run: bool = False):
                     results.append((sig.symbol, "SKIPPED (order cap)"))
                     continue
 
-                decision = check_buy(sig.symbol, dollars_per_buy, portfolio)
+                gap = target_position_pct * portfolio.equity - portfolio.position_value(sig.symbol)
+                if gap < REBALANCE_BAND_PCT * portfolio.equity:
+                    log.info("Skipping BUY %s: position already within %.0f%% of target",
+                             sig.symbol, REBALANCE_BAND_PCT * 100)
+                    results.append((sig.symbol, "SKIPPED (at target)"))
+                    continue
+
+                decision = check_buy(sig.symbol, gap, portfolio)
                 if decision.approved:
                     if dry_run:
                         log.info("[dry-run] would BUY %s $%.2f", sig.symbol, decision.max_dollar_amount)
