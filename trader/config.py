@@ -6,6 +6,7 @@ Tune WATCHLIST and the RISK_* constants for your own situation, but think hard
 before loosening the risk limits -- they exist specifically because a 32%
 single-position weight (COF) and 21% (UNH) is what happened without them.
 """
+import math
 import os
 from dataclasses import dataclass
 from pathlib import Path
@@ -67,19 +68,6 @@ class RiskLimits:
 
 RISK = RiskLimits()
 
-# Live sizing: each symbol is a "sleeve" that is either fully in (at this
-# fraction of equity) or fully out, matching the backtest. Must stay below
-# RISK.max_position_pct; the risk manager still caps every order.
-TARGET_POSITION_PCT = 0.10
-# Don't bother topping up a position that is within this fraction of equity
-# of its target (avoids tiny orders as prices drift).
-REBALANCE_BAND_PCT = 0.01
-
-if TARGET_POSITION_PCT >= RISK.max_position_pct:
-    raise RuntimeError(
-        f"TARGET_POSITION_PCT ({TARGET_POSITION_PCT:.0%}) must be below "
-        f"max_position_pct ({RISK.max_position_pct:.0%})."
-    )
 
 # Tradable watchlist. Sector is used only for the sector-cap risk check, which
 # matches on the label -- so every name in a sector MUST use the same label
@@ -122,3 +110,24 @@ WATCH_ONLY = {
     "EQIX": "Real Estate",
     "UNP": "Industrials",
 }
+
+# Live sizing: each symbol is a "sleeve" that is either fully in (at this
+# fraction of equity) or fully out, matching the backtest.
+# It scales DOWN with the watchlist so that if every symbol signalled BUY at
+# once the targets still fit inside equity minus the cash reserve -- otherwise
+# the symbols earlier in the list would take all the cash and later ones would
+# never get funded. Capped at 10%; adding companies automatically shrinks it.
+_MAX_TARGET_PCT = 0.10
+TARGET_POSITION_PCT = min(
+    _MAX_TARGET_PCT,
+    math.floor((1 - RISK.min_cash_pct) / len(WATCHLIST) * 100) / 100,
+)
+# Don't bother topping up a position that is within this fraction of equity
+# of its target (avoids tiny orders as prices drift).
+REBALANCE_BAND_PCT = 0.01
+
+if TARGET_POSITION_PCT >= RISK.max_position_pct:
+    raise RuntimeError(
+        f"TARGET_POSITION_PCT ({TARGET_POSITION_PCT:.0%}) must be below "
+        f"max_position_pct ({RISK.max_position_pct:.0%})."
+    )

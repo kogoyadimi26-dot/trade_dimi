@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 import pytz
 
 from tests.conftest import sig
-from trader import executor, main, risk_manager
+from trader import config, executor, main, risk_manager
 
 
 def notional_total(client, symbols=None):
@@ -71,7 +71,8 @@ def test_dry_run(make_client, monkeypatch, isolated_day_state):
         lambda syms: [sig("NVDA", "BUY"), sig("SPY", "SELL")] if "NVDA" in syms else [],
     )
     results = main.run_cycle(dry_run=True)
-    assert [o for _, o in results] == ["[dry-run] would BUY $10000.00", "[dry-run] would SELL"]
+    expected = f"[dry-run] would BUY ${config.TARGET_POSITION_PCT * 100_000:.2f}"
+    assert [o for _, o in results] == [expected, "[dry-run] would SELL"]
     client.submit_order.assert_not_called()
     client.close_position.assert_not_called()
     assert not isolated_day_state.exists()
