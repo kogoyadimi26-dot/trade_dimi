@@ -23,6 +23,18 @@ ALPACA_API_KEY = os.getenv("ALPACA_API_KEY", "")
 ALPACA_SECRET_KEY = os.getenv("ALPACA_SECRET_KEY", "")
 ALPACA_PAPER = os.getenv("ALPACA_PAPER", "true").lower() == "true"
 
+
+def _is_missing(value: str) -> bool:
+    """Empty, or still the placeholder text from .env.example (your_paper_...)."""
+    return not value.strip() or value.strip().lower().startswith("your_")
+
+
+if _is_missing(ALPACA_API_KEY) or _is_missing(ALPACA_SECRET_KEY):
+    raise RuntimeError(
+        "ALPACA_API_KEY / ALPACA_SECRET_KEY are missing or still placeholders. "
+        f"Put your Alpaca PAPER keys in {BASE_DIR / '.env'} (see .env.example)."
+    )
+
 if not ALPACA_PAPER:
     # Extra friction on purpose: going live should never be an accident.
     raise RuntimeError(
