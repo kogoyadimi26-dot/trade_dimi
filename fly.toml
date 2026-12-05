@@ -1,5 +1,8 @@
-# Systematic Trader on Fly.io (Alpaca PAPER). A background worker, NOT a web app:
-# no http_service, so Fly never health-checks it or stops it for lack of traffic.
+# fly.toml app configuration file generated for trade-dimi on 2026-12-05T13:04:35Z
+#
+# See https://docs.fly.io/reference/configuration for information about how to use this file.
+#
+
 app = 'trade-dimi'
 primary_region = 'iad'
 
@@ -9,8 +12,11 @@ primary_region = 'iad'
 [processes]
   bot = 'python -m trader.scheduler'
 
-# Read-only dashboard (password protected; only starts if DASHBOARD_PASSWORD is set).
-# auto_stop is OFF and one machine always runs: this is a trading bot, not a web app.
+[[mounts]]
+  source = 'trader_data'
+  destination = '/app/data'
+  processes = ['bot']
+
 [http_service]
   internal_port = 8080
   force_https = true
@@ -19,13 +25,7 @@ primary_region = 'iad'
   min_machines_running = 1
   processes = ['bot']
 
-# Persists data/day_state.json ("already bought today") across restarts/deploys.
-[[mounts]]
-  source = 'trader_data'
-  destination = '/app/data'
-  processes = ['bot']
-
 [[vm]]
-  processes = ['bot']
   size = 'shared-cpu-1x'
   memory = '512mb'
+  processes = ['bot']
