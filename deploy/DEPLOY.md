@@ -5,6 +5,22 @@ Ubuntu 24.04. The bot is **paper-only** (`config.py` refuses `ALPACA_PAPER=false
 
 Run steps 2-3 as root (or with sudo), the rest as noted.
 
+## Quick path (recommended)
+
+1. In the Vultr dashboard create the server (step 1 below) with your SSH key.
+2. `ssh root@SERVER_IP`, then run:
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/kogoyadimi26-dot/trade_dimi/main/deploy/bootstrap.sh | bash
+   ```
+   This creates the `trader` user, firewall, Python 3.14, the venv with the pinned
+   dependencies, and the systemd unit (enabled, not started).
+3. In a **new** terminal confirm `ssh trader@SERVER_IP` works, create `.env`, run the
+   dry run, then `sudo systemctl start trader` (steps 5-7 below).
+4. Lock down SSH as root: `bash /home/trader/systematic-trader/deploy/harden-ssh.sh`.
+
+The scripts are `deploy/bootstrap.sh` and `deploy/harden-ssh.sh`. The manual steps
+below do the same thing one command at a time.
+
 ## 1. Create the server (Vultr dashboard)
 
 - Plan: High Frequency or High Performance, $6/month.
