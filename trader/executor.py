@@ -108,6 +108,9 @@ def execute_signals(signals, dollars_per_buy: float, dry_run: bool = False):
     for sig in signals:
         try:
             if sig.action == "SELL":
+                if portfolio.position_value(sig.symbol) <= 0:
+                    results.append((sig.symbol, "SELL signal (no position held)"))
+                    continue
                 if dry_run:
                     log.info("[dry-run] would SELL (close) %s", sig.symbol)
                 else:
