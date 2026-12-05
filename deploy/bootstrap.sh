@@ -1,17 +1,13 @@
 #!/usr/bin/env bash
-# One-shot setup for a fresh Ubuntu 24.04 Vultr server. The repo is PRIVATE, so
-# copy this script over and run it as root:
-#   scp deploy/bootstrap.sh root@SERVER_IP:   then on the server:   bash bootstrap.sh
-#
-# The first run generates a read-only deploy key for the trader user and stops,
-# printing the public key. Add it at GitHub -> repo -> Settings -> Deploy keys
-# (leave "Allow write access" OFF), then run the script again to finish.
+# One-shot setup for a fresh Ubuntu 24.04 Vultr server. Run as root:
+#   curl -fsSL https://raw.githubusercontent.com/kogoyadimi26-dot/trade_dimi/main/deploy/bootstrap.sh | bash
+# (or copy it over and run `bash bootstrap.sh`).
 #
 # It does NOT create .env, start the bot, or touch SSH login settings --
 # those are the manual steps printed at the end.
 set -euo pipefail
 
-REPO="${REPO:-git@github.com:kogoyadimi26-dot/trade_dimi.git}"
+REPO="https://github.com/kogoyadimi26-dot/trade_dimi.git"
 USER_NAME="trader"
 HOME_DIR="/home/${USER_NAME}"
 APP_DIR="${HOME_DIR}/systematic-trader"
@@ -43,21 +39,6 @@ echo "==> Firewall (SSH only)"
 ufw allow OpenSSH
 ufw --force enable
 
-echo "==> Deploy key for GitHub (as ${USER_NAME})"
-KEY="${HOME_DIR}/.ssh/deploy_key"
-install -d -m 700 -o "${USER_NAME}" -g "${USER_NAME}" "${HOME_DIR}/.ssh"
-if [ ! -f "${KEY}" ]; then
-  sudo -u "${USER_NAME}" ssh-keygen -t ed25519 -N "" -C "trader@vultr-deploy" -f "${KEY}"
-fi
-cat > "${HOME_DIR}/.ssh/config" <<SSHCFG
-Host github.com
-  IdentityFile ${KEY}
-  IdentitiesOnly yes
-  StrictHostKeyChecking accept-new
-SSHCFG
-chown "${USER_NAME}:${USER_NAME}" "${HOME_DIR}/.ssh/config"
-chmod 600 "${HOME_DIR}/.ssh/config"
-
 echo "==> Python 3.14 + project (as ${USER_NAME})"
 # The lock file needs Python 3.14 (numpy 2.5.5 has no wheels for Ubuntu's 3.12).
 sudo -u "${USER_NAME}" -H bash -euo pipefail <<USERSCRIPT
@@ -67,25 +48,11 @@ if [ ! -x "${HOME_DIR}/.local/bin/uv" ]; then
 fi
 export PATH="${HOME_DIR}/.local/bin:\$PATH"
 uv python install 3.14
-USERSCRIPT
-
 if [ -d "${APP_DIR}/.git" ]; then
-  sudo -u "${USER_NAME}" -H git -C "${APP_DIR}" pull --ff-only
-elif ! sudo -u "${USER_NAME}" -H git clone "${REPO}" "${APP_DIR}"; then
-  cat <<NEEDKEY
-
-Could not clone the private repo yet. Add this PUBLIC key as a read-only deploy key:
-  GitHub -> trade_dimi -> Settings -> Deploy keys -> Add deploy key (write access OFF)
-
-$(cat "${KEY}.pub")
-
-Then re-run:  bash bootstrap.sh
-NEEDKEY
-  exit 1
+  git -C "${APP_DIR}" pull --ff-only
+else
+  git clone "${REPO}" "${APP_DIR}"
 fi
-
-sudo -u "${USER_NAME}" -H bash -euo pipefail <<USERSCRIPT
-export PATH="${HOME_DIR}/.local/bin:\$PATH"
 cd "${APP_DIR}"
 uv venv --python 3.14 venv
 uv pip install --python venv/bin/python -r requirements.lock.txt
