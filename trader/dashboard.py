@@ -148,6 +148,7 @@ h2{font-size:14px;margin:0 0 8px;color:var(--mute);text-transform:uppercase;lett
 table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
 th{color:var(--mute);font-weight:500;font-size:12px}td.n,th.n{text-align:right}.scroll{overflow-x:auto}
 canvas{width:100%;height:220px;display:block}.err{background:var(--down);color:#fff;padding:10px;border-radius:8px;margin-bottom:12px}
+.note{background:rgba(224,160,0,.14);border:1px solid rgba(224,160,0,.45);padding:6px 10px;border-radius:8px;font-size:13px;margin-bottom:8px}
 .pill{font-size:12px;padding:1px 8px;border-radius:99px;border:1px solid var(--line)}
 .BUY{color:var(--up)}.SELL{color:var(--down)}.HOLD{color:var(--mute)}
 </style></head><body><main>
@@ -161,7 +162,7 @@ canvas{width:100%;height:220px;display:block}.err{background:var(--down);color:#
 </div>
 <div class="card" style="margin-bottom:12px"><h2>Equity, last month</h2><canvas id="chart"></canvas></div>
 <div class="card" style="margin-bottom:12px"><h2>Positions</h2><div class="scroll"><table id="pos"></table></div></div>
-<div class="card" style="margin-bottom:12px"><h2>Latest signals</h2><div class="scroll"><table id="sig"></table></div></div>
+<div class="card" style="margin-bottom:12px"><h2>Latest signals</h2><div id="sigNote" class="note" hidden></div><div class="scroll"><table id="sig"></table></div></div>
 <div class="card" style="margin-bottom:12px"><h2>Recent orders</h2><div class="scroll"><table id="ord"></table></div></div>
 <p class="mute" id="upd" style="font-size:12px"></p>
 </main>
@@ -193,6 +194,8 @@ async function load(){
   else{$('cycle').textContent='No cycle yet';$('cyclenote').textContent='The scheduler runs Mon–Fri, 9:30 ET onward.'}
   chart(d.history);
   rows($('pos'),[['Symbol'],['Qty','n'],['Avg cost','n'],['Value','n'],['P/L','n'],['P/L %','n']],(d.positions||[]).map(p=>`<tr><td><b>${esc(p.symbol)}</b></td><td class="n">${p.qty}</td><td class="n">${usd(p.avg_entry)}</td><td class="n">${usd(p.market_value)}</td><td class="n ${cls(p.unrealized_pl)}">${usd(p.unrealized_pl)}</td><td class="n ${cls(p.unrealized_plpc)}">${pct(p.unrealized_plpc)}</td></tr>`),'No open positions.');
+  const dry=!!(lc&&lc.dry_run);$('sigNote').hidden=!dry;
+  if(dry)$('sigNote').textContent='These signals come from a dry run ('+ago(lc.time_utc)+'). No orders were placed. The next real cycle replaces them.';
   const sg=(lc&&lc.signals||[]).concat((lc&&lc.watch_signals||[]).map(s=>({...s,watch:true})));
   rows($('sig'),[['Symbol'],['Signal'],['Score','n'],['Why'],['Traded?']],sg.map(s=>`<tr><td><b>${esc(s.symbol)}</b></td><td class="${s.action}">${s.action}</td><td class="n">${s.score??''}</td><td class="mute">${esc(s.reason)}</td><td class="mute">${s.watch?'watch only':'yes'}</td></tr>`),'No signals recorded yet.');
   rows($('ord'),[['When'],['Symbol'],['Side'],['Size','n'],['Fill','n'],['Status']],(d.orders||[]).map(o=>`<tr><td class="mute">${o.time?new Date(o.time).toLocaleString():''}</td><td><b>${esc(o.symbol)}</b></td><td class="${o.side==='buy'?'up':'down'}">${esc(o.side)}</td><td class="n">${o.notional!=null?usd(o.notional):(o.qty??'')}</td><td class="n">${o.fill_price?usd(o.fill_price):'–'}</td><td><span class="pill">${esc(o.status)}</span></td></tr>`),'No orders yet.');

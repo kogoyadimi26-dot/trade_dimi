@@ -68,3 +68,7 @@ def test_status_store_roundtrip(tmp_path, monkeypatch):
     assert got["status"] == "ok"
     assert got["results"] == [{"symbol": "NVDA", "outcome": "SELL"}]
     assert got["signals"][0]["action"] == "SELL"
+
+
+def test_page_has_dry_run_note():
+    assert 'id="sigNote"' in dashboard.PAGE and "come from a dry run" in dashboard.PAGE
