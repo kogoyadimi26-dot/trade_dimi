@@ -20,14 +20,15 @@ DATA_DIR = BASE_DIR / "data"
 
 load_dotenv(BASE_DIR / ".env")
 
-ALPACA_API_KEY = os.getenv("ALPACA_API_KEY", "")
-ALPACA_SECRET_KEY = os.getenv("ALPACA_SECRET_KEY", "")
+ALPACA_API_KEY = os.getenv("ALPACA_API_KEY", "").strip().strip("\"'")
+ALPACA_SECRET_KEY = os.getenv("ALPACA_SECRET_KEY", "").strip().strip("\"'")
 ALPACA_PAPER = os.getenv("ALPACA_PAPER", "true").lower() == "true"
 
 
 def _is_missing(value: str) -> bool:
     """Empty, or still the placeholder text from .env.example (your_paper_...)."""
-    return not value.strip() or value.strip().lower().startswith("your_")
+    v = value.strip().lower()
+    return not v or v.startswith("your_") or v.startswith("<")
 
 
 if _is_missing(ALPACA_API_KEY) or _is_missing(ALPACA_SECRET_KEY):
